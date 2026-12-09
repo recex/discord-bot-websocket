@@ -1,68 +1,115 @@
-# 🤖 Discord Bot com WebSocket Custom
+# discord-bot-websocket
 
-Bot Discord que conecta **diretamente na Gateway WebSocket** sem usar libs como `discord.py` ou `hikari`. Implementação pura usando `websockets` + zlib.
+Cliente do **Discord Gateway v10** via WebSocket, escrito em Python **sem usar discord.py**. Dependências: `websockets` e `httpx` (ambas em Python puro).
 
-## ✨ Features
+## Status de verificação
 
-- Conexão WebSocket direta com a Gateway do Discord (v10)
-- Compressão zlib-stream nativa
-- Heartbeat automático com tratamento de ACK
-- Resume de sessão em reconexões (op 6)
+Esta tabela só deve ser preenchida depois de comprovar cada item.
+
+| Item | Status |
+|------|--------|
+| Testes automatizados passando (`pytest -v`) | ⬜ |
+| Conexão real com o Gateway do Discord (bot de teste) | ⬜ |
+| Funcionamento no Termux | ⬜ |
+
+## Implementado
+
+- Conexão ao Gateway v10 (JSON)
+- Identify
+- Heartbeat com jitter inicial
+- Detecção de Heartbeat ACK ausente (reconecta)
+- Resume de sessão
+- Reconnect (opcode 7)
+- Invalid Session (opcode 9)
 - Reconexão automática com backoff exponencial
-- Intents: GUILDS + GUILD_MESSAGES (513)
-- Envio de mensagens via REST API com `urllib` (zero dependências HTTP)
+- Códigos de fechamento fatais (4004 e 4010 a 4014) com erros específicos
+- Handlers por evento com `@client.on("EVENTO")`
+- Envio de mensagens via REST, com retry em 429 (rate limit)
+- Redação do token nos logs
 
-## 📦 Instalação
+## Não implementado
+
+- Sharding
+- Compressão zlib-stream
+- Cache de servidores/usuários
+- Rate limit das mensagens enviadas ao Gateway
+- Voz
+- Slash commands
+- REST: existem apenas `send_message` e um `request` genérico
+
+## Instalação
+
+Requer **Python 3.11 ou superior**.
 
 ```bash
+python -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env
-# edite o .env e coloque seu token
+pip install -e .
 ```
 
-## 🔑 Token
-
-1. Vá em https://discord.com/developers/applications
-2. Crie uma application → Bot → copie o token
-3. Habilite o **Message Content Intent** em Bot → Privileged Gateway Intents
-4. Convide o bot pro seu servidor com permissão de `Send Messages`
-
-## 🚀 Rodar
+No Termux:
 
 ```bash
-python bot.py
+pkg install python
 ```
 
-## 💬 Comandos
+e depois os mesmos comandos acima. (Ainda não verificado no Termux.)
 
-| Comando | O que faz |
-|---|---|
-| `!ping` | responde Pong |
-| `!help` | lista comandos |
-| `!info` | info do bot |
-| `!echo <texto>` | repete seu texto |
-| `!time` | hora atual |
+## Token
 
-## 🧠 Como funciona
+1. Acesse o [Discord Developer Portal](https://discord.com/developers/applications).
+2. Escolha sua aplicação, vá em **Bot** e clique em **Reset Token**.
+3. Em **Bot → Privileged Gateway Intents**, ative **MESSAGE CONTENT INTENT** (necessário para os comandos com `!`).
+4. Defina o token numa variável de ambiente:
 
-```
-client  ──▶  wss://gateway.discord.gg  (Hello)
-client  ──▶  op 2 Identify
-server  ──▶  op 11 Heartbeat ACK
-client  ──▶  op 1 Heartbeat (loop a cada 41.25s)
-server  ──▶  t READY
-server  ──▶  t MESSAGE_CREATE  (eventos)
-client  ──▶  POST /channels/{id}/messages  (REST pra enviar)
+```bash
+export DISCORD_BOT_TOKEN="seu-token-aqui"
 ```
 
-## 🛠 Estrutura
+Ou use um arquivo `.env`:
 
-- `bot.py` — código principal (gateway + handlers + REST)
-- `requirements.txt` — dependências
-- `.env.example` — template do token
+```bash
+cp .env.example .env
+# edite o .env e coloque o token
+set -a; . ./.env; set +a
+```
 
-## 📝 Notas
+**Nunca** faça commit do token nem do `.env`. Se o token foi publicado por engano, resete-o imediatamente no Developer Portal.
 
-- O envio de mensagem usa a REST API do Discord via `urllib` (stdlib), mantendo o bot 100% puro em dependências externas (só `websockets` pro WS).
-- A compressão `zlib-stream` é suportada nativamente pela stdlib.
-- Intents mínimo: 513 (1 + 512). Ative o Message Content Intent no portal pra ler conteúdo de mensagens.
+## Exemplos
+
+```bash
+# Bot mínimo que responde "pong"
+python examples/ping_bot.py
+
+# Bot de comandos: !ping !help !info !echo !time
+python examples/command_bot.py
+
+# Enviar uma mensagem por REST
+python examples/send_message.py CHANNEL_ID "texto da mensagem"
+```
+
+## Testes
+
+```bash
+pip install -r requirements-dev.txt
+pytest -v
+```
+
+Os testes não acessam a internet nem o Discord (usam conexões e transporte HTTP simulados).
+
+## Erros comuns
+
+| Sintoma | Causa provável |
+|---------|----------------|
+| Fechamento com código **4004** | Token inválido |
+| Fechamento com código **4014** | Intent privilegiada não habilitada (ative o MESSAGE CONTENT INTENT no Developer Portal) |
+
+## Segurança
+
+- O token fica dentro de uma classe `Token` cujo `repr`/`str` é mascarado.
+- Os logs passam por um filtro que remove o token registrado.
+- `allowed_mentions` vazio por padrão: o bot não dispara `@everyone`/`@here`.
+- IDs de canal/mensagem são validados antes de montar a URL.
+- Evite o nível `DEBUG` em produção.
