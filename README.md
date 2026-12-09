@@ -8,9 +8,9 @@ Esta tabela só deve ser preenchida depois de comprovar cada item.
 
 | Item | Status |
 |------|--------|
-| Testes automatizados passando (`pytest -v`) | ⬜ |
-| Conexão real com o Gateway do Discord (bot de teste) | ⬜ |
-| Funcionamento no Termux | ⬜ |
+| Testes automatizados passando (`pytest -v`) | ✅ |
+| Conexão real com o Gateway do Discord (bot de teste) | ✅ |
+| Funcionamento no Termux | ✅ |
 
 ## Implementado
 
